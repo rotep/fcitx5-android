@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name_debug">Fcitx5 (Meltype Plugin | Debug)</string>
     <string name="app_name_release">Fcitx5 (Meltype Plugin)</string>
-    <string name="description">Meltype P0-a passes key events through without conversion.</string>
+    <string name="description">Meltype P0-b: type probe to test .NET 11 NativeAOT.</string>
 </resources>

@@ -8,6 +8,10 @@ plugins {
 }
 
 android {
+    splits.abi {
+        reset()
+        include("arm64-v8a")
+    }
     namespace = "org.fcitx.fcitx5.android.plugin.meltype"
 
     defaultConfig {
@@ -50,4 +54,21 @@ android {
 dependencies {
     implementation(project(":lib:fcitx5"))
     implementation(project(":lib:plugin-base"))
+}
+
+// The shared convention fixes arm64 at 112. Only bump this plugin.
+androidComponents.onVariants { variant ->
+    variant.outputs.forEach { output ->
+        if (output.filters.any { it.identifier == "arm64-v8a" }) {
+            output.versionCode.set(122)
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    doFirst {
+        check(file("src/main/jniLibs/arm64-v8a/libmeltype_p0b.so").isFile) {
+            "Run bash plugin/meltype/probe/build.sh on Linux first"
+        }
+    }
 }

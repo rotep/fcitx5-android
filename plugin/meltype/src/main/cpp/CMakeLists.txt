@@ -13,7 +13,7 @@ find_package(Fcitx5Core REQUIRED MODULE)
 
 add_library(meltype MODULE meltype.cpp)
 target_compile_features(meltype PRIVATE cxx_std_20)
-target_link_libraries(meltype PRIVATE Fcitx5::Core Fcitx5::Utils log)
+target_link_libraries(meltype PRIVATE Fcitx5::Core Fcitx5::Utils log dl)
 
 foreach(kind addon inputmethod)
     install(FILES "${kind}.conf" RENAME meltype.conf

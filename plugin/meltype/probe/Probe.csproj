@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>meltype_p0b</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <RuntimeIdentifier>linux-bionic-arm64</RuntimeIdentifier>
+    <DisableUnsupportedError>true</DisableUnsupportedError>
+    <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
+    <AndroidApiLevelMin>26</AndroidApiLevelMin>
+  </PropertyGroup>
+  <ItemGroup>
+    <LinkerArg Include="-Wl,-soname,libmeltype_p0b.so,--hash-style=both,-z,max-page-size=16384" />
+  </ItemGroup>
+</Project>
