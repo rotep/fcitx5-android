@@ -44,7 +44,7 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            // Keep native-app-convention extraction for Fcitx's nativeLibraryDir lookup.
             excludes += setOf(
                 "**/libc++_shared.so",
                 "**/libFcitx5*"

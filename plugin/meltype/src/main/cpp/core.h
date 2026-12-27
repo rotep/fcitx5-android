@@ -5,6 +5,13 @@
 #include <dlfcn.h>
 #include <fcitx-utils/standardpath.h>
 #include <unistd.h>
+#include <cerrno>
+#include <cstdio>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <linux/fs.h>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
@@ -25,8 +32,26 @@ inline void seedConfig(const fs::path &data) {
     require(fd >= 0);
     bool ok = write(fd, initial, sizeof(initial)-1) == sizeof(initial)-1 && fsync(fd) == 0;
     if (close(fd)) ok = false;
-    // Publish without replacing a config concurrently installed by another process.
-    if (ok) ok = link(temp.c_str(), config.c_str()) == 0 || errno == EEXIST;
+    // Android emulated external storage does not support hard links.
+    if (ok && syscall(SYS_renameat2, AT_FDCWD, temp.c_str(), AT_FDCWD,
+                      config.c_str(), RENAME_NOREPLACE) != 0) {
+        const int error = errno;
+        ok = error == EEXIST;
+        if (error == ENOSYS || error == EINVAL || error == EOPNOTSUPP) {
+            // Serialize fallback seeders. lstat also protects dangling symlinks.
+            // Unrelated editors need to respect the lock to avoid a rename race.
+            int lock = open((data / ".config.lock").c_str(),
+                            O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
+            if (lock >= 0) {
+                if (flock(lock, LOCK_EX) == 0) {
+                    struct stat st{};
+                    ok = lstat(config.c_str(), &st) == 0 ||
+                         (errno == ENOENT && rename(temp.c_str(), config.c_str()) == 0);
+                }
+                close(lock);
+            }
+        }
+    }
     unlink(temp.c_str());
     require(ok);
 }

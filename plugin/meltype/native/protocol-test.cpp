@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Build with -std=c++20 and the same nlohmann_json include directory as CMake.
+// Link Fcitx5Utils and build with -std=c++20 and the same nlohmann_json include directory as CMake.
 #include "../src/main/cpp/protocol.h"
+#include "../src/main/cpp/keys.h"
 #include <cassert>
 #include <iostream>
 
 int main() {
     using namespace meltype;
+    const auto [vk, character] = virtualKey(FcitxKey_Henkan);
+    assert(vk == 0x1C && character == 0);
+    std::cout << "FcitxKey_Henkan -> VK_CONVERT passed\n";
     const auto reply = decode(R"({"version":1,"state":{"languageMode":"Japanese"},"result":{"consumed":true,"commits":[{"text":"\u3042\ud83d\ude00","moveCaretBack":2}],"view":{"text":"a\u3042\ud83d\ude00","caretBack":3}}})");
     assert(reply.japanese && reply.consumed && reply.commits.size() == 1);
     assert(reply.commits[0].text == "あ😀");
