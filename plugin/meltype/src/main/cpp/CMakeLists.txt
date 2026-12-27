@@ -19,3 +19,6 @@ foreach(kind addon inputmethod)
     install(FILES "${kind}.conf" RENAME meltype.conf
             DESTINATION "${FCITX_INSTALL_PKGDATADIR}/${kind}" COMPONENT config)
 endforeach()
+
+target_include_directories(meltype SYSTEM PRIVATE
+    "${PREBUILT_DIR}/nlohmann_json/include")

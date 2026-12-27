@@ -15,6 +15,7 @@ android {
     namespace = "org.fcitx.fcitx5.android.plugin.meltype"
 
     defaultConfig {
+        minSdk = 26
         applicationId = "org.fcitx.fcitx5.android.plugin.meltype"
 
         @Suppress("UnstableApiUsage")
@@ -43,6 +44,7 @@ android {
 
     packaging {
         jniLibs {
+            useLegacyPackaging = false
             excludes += setOf(
                 "**/libc++_shared.so",
                 "**/libFcitx5*"
@@ -60,15 +62,19 @@ dependencies {
 androidComponents.onVariants { variant ->
     variant.outputs.forEach { output ->
         if (output.filters.any { it.identifier == "arm64-v8a" }) {
-            output.versionCode.set(122)
+            output.versionCode.set(132)
         }
     }
 }
 
 tasks.named("preBuild") {
     doFirst {
-        check(file("src/main/jniLibs/arm64-v8a/libmeltype_p0b.so").isFile) {
-            "Run bash plugin/meltype/probe/build.sh on Linux first"
+        val libs = file("src/main/jniLibs")
+        check(libs.resolve("arm64-v8a/libMeltypeNative.so").isFile) {
+            "Run bash plugin/meltype/native/build-meltype-core.sh on Linux first"
+        }
+        check(libs.walkTopDown().none { it.name == "libmeltype_p0b.so" }) {
+            "Remove the obsolete P0-b library"
         }
     }
 }
