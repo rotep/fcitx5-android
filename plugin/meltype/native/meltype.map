@@ -1,0 +1,4 @@
+{
+  global: meltype_mozc_init; meltype_mozc_request; meltype_mozc_shutdown;
+  local: *;
+};
