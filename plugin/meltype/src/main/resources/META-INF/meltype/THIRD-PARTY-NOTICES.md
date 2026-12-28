@@ -1,77 +1,64 @@
-# サードパーティー通知
+# Meltype for Fcitx5 Android — third-party notices
 
-## Fcitx5 Android Meltype プラグイン
+These files are distributed together in `META-INF/meltype/`. Each component retains its own terms.
+The upstream credits include notices for other configurations. The list below describes the Android build.
+This Android build does not bundle Mozc-UT, mozc_server, or Zenzai.
 
-Android 版は Mozc（BSD-3-Clause）の変換エンジンを libmeltype_mozc.so に組み込んでいます。
-mozc.data には Mozc の OSS 辞書群と Meltype の追加辞書を収録しています。
-Mozc と関連ライブラリの著作権表示、辞書の通知、ライセンスは同じ場所の MOZC_NOTICES.txt にあります。
-Meltype の追加辞書の出典と利用条件は、以下の辞書ごとの記載を参照してください。
-以下は上流の通知です。ほかの配布形式向けの記載も含みます。
-この Android 版には Mozc-UT 辞書、mozc_server、Zenzai は含まれません。
+## Plugin and host
 
+- Meltype plugin, Mozc bridge and Meltype.Core including its C API — [GPL-3.0-or-later](LICENSE).
+  Copyright (C) 2026 雪代 / Yukishiro and Meltype Contributors (Meltype).
+  [Plugin source and build scripts](https://github.com/rotep/fcitx5-android/tree/meltype-v0.1.3) (a corresponding source archive will also be available on GitHub Releases)
+  · [Meltype source](https://github.com/meltype/Meltype/tree/774bfc1e3e43623975ed8571d057e0b93af0158f).
+- Fcitx5 Android (F-Droid, versionCode 112), including plugin-base and common — [LGPL-2.1-or-later](LICENSE.LGPL-2.1).
+  Copyright 2021-2026 Fcitx5 for Android Contributors.
+  Copyright (C) 2021-2023 Fcitx 5 for Android Contributors (plugin-base).
+  The APK includes Android library code. The host supplies Fcitx5 Core, Utils and the shared C++ runtime.
+  To replace the Android libraries, edit `lib/plugin-base` or `lib/common` in the matching source tree
+  and rebuild the APK as described in the plugin README. Modification for personal use and reverse
+  engineering to debug those modifications are permitted. These programs come without warranty.
 
-Meltype のソースコード (このリポジトリ) には、次のものを除いて他者の著作物は含まれていません。
+## Runtime and native code
+
+- .NET NativeAOT (linux-bionic-arm64) and System.IO.Hashing 11.0.1 — MIT,
+  Copyright (c) .NET Foundation and Contributors. The [runtime notices](DOTNET-NOTICES.txt)
+  include the MIT terms and xxHash (BSD-2-Clause, Copyright (C) 2012-2021 Yann Collet).
+- [Native and layout notices](NATIVE-NOTICES.txt) contain the terms for nlohmann/json (MIT),
+  benizara (MIT), Protocol Buffers and Google.Protobuf 3.36.2 (BSD-3-Clause),
+  utf8_range (MIT) and zlib (Zlib).
+- [Mozc](https://github.com/google/mozc/tree/a069a88d4cb5c011de0f9aebb6c149a1c808d904)
+  24.11.oss — BSD-3-Clause. See [Mozc license and credits](MOZC_NOTICES.txt) for the
+  engine, OSS dictionaries (including IPAdic, ICOT and Okinawa), libraries and data.
+  Meltype.Core also uses Mozc protocol definitions and rules (Copyright 2010-2021, Google Inc.).
+  The Android build sets API 26 in MODULE.bazel, adds bridge targets, exposes dataset_reader
+  to the bridge and adds Meltype entries to the OSS dictionary build.
+- Android NDK r28c and r29 runtime code, including libc++ and libc++abi linked into
+  libmeltype_mozc.so — [LLVM notices and exceptions](LLVM-NOTICE.txt).
+
+## [Apache License 2.0](LICENSE.Apache-2.0)
+
+- Abseil C++ 20260107.1 (The Abseil Authors), linked with Mozc.
+- Kotlin stdlib 2.4.21, kotlinx.serialization core and JSON 1.11.0,
+  JetBrains annotations 13.0 (JetBrains and contributors).
+- AboutLibraries Core Android 14.2.1 (Mike Penz and contributors).
+
+The release build shrinks and optimizes JVM code with R8. The plugin does not patch
+the source of these Apache-licensed dependencies.
+
+## Android 版の辞書と配列
+
+Meltype.Core は `dictionaries/words/*.txt` 88 件と `dictionaries/special/*.txt` 33 件を埋め込みます。
+以下は上流の辞書ごとの出典と加工内容です。各機能の利用可否は環境によって異なります。
+
+`mozc.data` には、OSS 辞書に加えて一部の語を収録します。
+`native/mozc/make-meltype-dictionary.py` が words から既存の読みと表記の組を除きます。
+さらに special の補正用ファイル 2 件（同スクリプトの `FIX_NAMES`）から語句を追加します。
+異表記や短縮・誤記と指定された読みを除き、品詞とコストを付けます。
+読みと表記が同じ場合は、コストが低い方を残して Mozc 形式に変換します。
+加工後も各データの出典と利用条件を維持します。CC BY-SA 4.0 の派生辞書は同じ条件で提供します。
+[記事別の出典と SKK の著作権表示](DICTIONARY-SOURCES.txt)も参照してください。
 
 - かな配列 (月配列 U9・花配列・NICOLA・中指NICOLA・TRON 配列) の表 (`dictionaries/special/input-layouts.txt` のかなの配列のうち月配列 2-263 式を除く部分) と、ローマ字の表の AZIK (`dictionaries/special/romaji-azik.generated.txt`): [benizara](https://github.com/k-ayaki/benizara) の配列定義ファイルから取りました。MIT License (Copyright (c) 2018 綾木健一郎)
-
-## 配布用パッケージに同梱しているもの
-
-| 部品 | ライセンス | 同梱先 |
-| --- | --- | --- |
-| .NET ランタイム (Microsoft.NETCore.App, Microsoft.WindowsDesktop.App) | MIT License | `app\dotnet\` (ライセンス: `app\dotnet\LICENSE.txt`、同梱部品の通知: `app\dotnet\ThirdPartyNotices.txt`) |
-| Microsoft Visual C++ のランタイム (`msvcp140.dll`・`vcruntime140.dll` など、Mozc (mozc_server) と llama-server が使うもの。一覧は `app\mozc\VC-RUNTIME.txt`・`app\zenzai\VC-RUNTIME.txt`) | Microsoft Visual Studio ソフトウェア ライセンス条項の「再頒布可能コード」(Visual Studio の VC\Redist にあり、REDIST の一覧に載っているファイル。変えずにアプリと一緒に配ることが認められている) | `app\mozc\`・`app\zenzai\` |
-| [Mozc](https://github.com/google/mozc) の変換エンジンと辞書 (`mozc_server.exe`。プロファイルと IPC を Meltype 用にし、文全体の候補を返す命令を足すパッチ `native/mozc/mozc.patch` を当ててビルドしたもの) | Mozc: BSD-3-Clause (Copyright Google Inc.)。辞書: IPAdic (NAIST)・ICOT・沖縄辞書 のライセンスと、Mozc のデータ (`mozc.data`) に入れた Mozc-UT の辞書のライセンス (下の「Mozc-UT の辞書」)。組み込みのライブラリ: Abseil (Apache-2.0)・Protocol Buffers (BSD-3-Clause)・Japanese Usage Dictionary など | `app\mozc\` (ライセンス: `app\mozc\MOZC-LICENSE.txt`、辞書とライブラリの全文: `app\mozc\MOZC-CREDITS.html`、Mozc-UT の辞書: `app\mozc\MOZC-UT-NOTICE.txt`。Qt は使っていない) |
-| [Protocol Buffers の C# ライブラリ](https://github.com/protocolbuffers/protobuf) (Google.Protobuf) と、Mozc の命令の定義・品詞の表 (`native/mozc/src`) から生成したコード (Mozc とやり取りするため) | BSD-3-Clause (Copyright Google Inc.) | `app\` (`Google.Protobuf.dll`。生成したコードは `Meltype.Core.dll` に組み込まれる) |
-| [System.IO.Hashing](https://github.com/dotnet/runtime/tree/main/src/libraries/System.IO.Hashing) (xxHash を含む) | MIT License (Copyright (c) .NET Foundation and Contributors)。xxHash: BSD-2-Clause (Copyright (C) 2012-2021 Yann Collet) | `app\System.IO.Hashing.dll` |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) の `llama-server.exe` と DLL (CPU 版。Zenzai に使う。版とハッシュは `native/zenzai/Get-Zenzai.ps1` で固定。横に置く Visual C++ のランタイムの一覧は `app\zenzai\VC-RUNTIME.txt`) | MIT License (Copyright The ggml authors)。組み込みの LLVM OpenMP (`libomp.dll`): Apache-2.0 WITH LLVM-exception | `app\zenzai\` (ライセンス: `app\zenzai\LICENSE-llama.cpp.txt`・`LICENSE-LLVM-OpenMP`、`app\zenzai\ZENZAI-NOTICE.txt`) |
-| [zenz-v3.2-small](https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf) (Zenzai のかな漢字変換モデル。`zenz-v3.2-small-Q5_K_M.gguf`) | Apache License 2.0 (Miwa-Keita) | `app\zenzai\` (ライセンス: `app\zenzai\LICENSE-zenz.txt`) |
-| 設定アプリの UI ライブラリ: [Avalonia](https://github.com/AvaloniaUI/Avalonia) (DataGrid・ColorPicker を含む)・[FluentAvaloniaUI](https://github.com/amwx/FluentAvalonia)・[SkiaSharp・HarfBuzzSharp](https://github.com/mono/SkiaSharp) | MIT License (Avalonia: Copyright The AvaloniaUI Project。FluentAvaloniaUI: Copyright amwx。SkiaSharp・HarfBuzzSharp: Copyright Microsoft Corporation) | `app\` (`MeltypeSettings.exe` に組み込まれる。SkiaSharp・HarfBuzzSharp のネイティブライブラリは横の DLL) |
-| [Zen Maru Gothic](https://github.com/googlefonts/zen-marugothic) (インストーラーの画面の文字。Medium と Bold) | SIL Open Font License 1.1 (Copyright 2021 The Zen Maru Gothic Project Authors) | `app\` (`MeltypeSettings.exe` に組み込まれる。ライセンス: `app\ZenMaruGothic-OFL.txt`) |
-| Meltype IME の impl に組み込む Rust のライブラリ: Rust の標準ライブラリ・[windows-rs](https://github.com/microsoft/windows-rs) (windows・windows-core など)・[serde](https://github.com/serde-rs/serde)・[serde_json](https://github.com/serde-rs/json)・itoa・memchr・zmij (版は `native/tip/impl/Cargo.lock` で固定) | MIT License か Apache License 2.0 (memchr は MIT License か Unlicense、zmij は MIT License) | `app\tip\` (`MeltypeTipImpl.dll` に組み込まれる) |
-
-ポータブル版も通常版と同じフォルダー構成で配布します。アプリと .NET ランタイムに関するライセンス・第三者通知、および Mozc をビルドに含める場合のライセンス・辞書クレジットは、各配布物に同梱します。Mozc (mozc_server) と llama-server の横に置く VC ランタイム DLL は元のバイナリを変更せずに置き、対象ファイルの一覧をそれぞれの `VC-RUNTIME.txt` に記載します。
-
-## Mac 版 (mac/) に同梱するもの
-
-| 部品 | ライセンス | 使い方 |
-| --- | --- | --- |
-| .NET ランタイム (NativeAOT) | MIT License | libMeltypeNative.dylib に組み込まれる |
-| [Mozc](https://github.com/google/mozc) の変換エンジンと辞書 (`mozc_server`。Windows 版と同じソース) | Windows 版と同じ | `Meltype.app/Contents/Resources/mozc/` (ライセンス: `MOZC-LICENSE.txt`、辞書とライブラリの全文: `MOZC-CREDITS.html`、Mozc-UT の辞書: `MOZC-UT-NOTICE.txt`) |
-| [Protocol Buffers の C# ライブラリ](https://github.com/protocolbuffers/protobuf) (Google.Protobuf) と、Mozc の命令の定義・品詞の表 (`native/mozc/src`) から生成したコード (Mozc とやり取りするため) | BSD-3-Clause (Copyright Google Inc.) | libMeltypeNative.dylib に組み込まれる |
-| [System.IO.Hashing](https://github.com/dotnet/runtime/tree/main/src/libraries/System.IO.Hashing) (xxHash を含む) | MIT License (Copyright (c) .NET Foundation and Contributors)。xxHash: BSD-2-Clause (Copyright (C) 2012-2021 Yann Collet) | libMeltypeNative.dylib に組み込まれる |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) の `llama-server` と dylib (Zenzai に使う。版とハッシュは `native/zenzai/zenzai.env` で固定) | MIT License (Copyright The ggml authors) | `Meltype.app/Contents/Resources/zenzai/` (ライセンス: `LICENSE-llama.cpp.txt`) |
-| [zenz-v3.2-small](https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf) (Zenzai のモデル) | Apache License 2.0 (Miwa-Keita) | `Meltype.app/Contents/Resources/zenzai/` (ライセンス: `LICENSE-zenz.txt`) |
-| 設定アプリの UI ライブラリ: [Avalonia](https://github.com/AvaloniaUI/Avalonia) (DataGrid・ColorPicker を含む)・[FluentAvaloniaUI](https://github.com/amwx/FluentAvalonia)・[SkiaSharp・HarfBuzzSharp](https://github.com/mono/SkiaSharp) | MIT License (Avalonia: Copyright The AvaloniaUI Project。FluentAvaloniaUI: Copyright amwx。SkiaSharp・HarfBuzzSharp: Copyright Microsoft Corporation) | `Meltype Settings.app/Contents/MacOS/` (`MeltypeSettings` に組み込まれる。SkiaSharp・HarfBuzzSharp のネイティブライブラリは横の dylib) |
-
-## Linux 版 (linux/) に同梱するもの
-
-| 部品 | ライセンス | 使い方 |
-| --- | --- | --- |
-| .NET ランタイム (NativeAOT) | MIT License | libMeltypeNative.so に組み込まれる |
-| [Mozc](https://github.com/google/mozc) の変換エンジンと辞書 (`mozc_server`。Windows 版と同じソース) | Windows 版と同じ | `/opt/meltype/mozc/` (ライセンス: `MOZC-LICENSE.txt`、辞書とライブラリの全文: `MOZC-CREDITS.html`、Mozc-UT の辞書: `MOZC-UT-NOTICE.txt`) |
-| [Protocol Buffers の C# ライブラリ](https://github.com/protocolbuffers/protobuf) (Google.Protobuf) と、Mozc の命令の定義・品詞の表 (`native/mozc/src`) から生成したコード (Mozc とやり取りするため) | BSD-3-Clause (Copyright Google Inc.) | libMeltypeNative.so に組み込まれる |
-| [System.IO.Hashing](https://github.com/dotnet/runtime/tree/main/src/libraries/System.IO.Hashing) (xxHash を含む) | MIT License (Copyright (c) .NET Foundation and Contributors)。xxHash: BSD-2-Clause (Copyright (C) 2012-2021 Yann Collet) | libMeltypeNative.so に組み込まれる |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) の `llama-server` と共有ライブラリ (CPU 版。Zenzai に使う。`native/zenzai/zenzai.env` で固定した版のソースからビルド) | MIT License (Copyright The ggml authors) | `/opt/meltype/zenzai/` (ライセンス: `LICENSE-llama.cpp.txt`) |
-| [zenz-v3.2-small](https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf) (Zenzai のモデル) | Apache License 2.0 (Miwa-Keita) | `/opt/meltype/zenzai/` (ライセンス: `LICENSE-zenz.txt`) |
-| 設定アプリの UI ライブラリ: [Avalonia](https://github.com/AvaloniaUI/Avalonia) (DataGrid・ColorPicker を含む)・[FluentAvaloniaUI](https://github.com/amwx/FluentAvalonia)・[SkiaSharp・HarfBuzzSharp](https://github.com/mono/SkiaSharp) | MIT License (Avalonia: Copyright The AvaloniaUI Project。FluentAvaloniaUI: Copyright amwx。SkiaSharp・HarfBuzzSharp: Copyright Microsoft Corporation) | `/opt/meltype/` (`meltype-settings` に組み込まれる。SkiaSharp・HarfBuzzSharp のネイティブライブラリは `libSkiaSharp.so`・`libHarfBuzzSharp.so`) |
-
-## 端末版 (tui/) に同梱するもの
-
-`Meltype-tty/` のフォルダーに置きます。設定アプリは同梱しません。
-
-| 部品 | ライセンス | 使い方 |
-| --- | --- | --- |
-| .NET ランタイム (NativeAOT) | MIT License | libMeltypeNative.so に組み込まれる |
-| [Mozc](https://github.com/google/mozc) の変換エンジンと辞書 (`mozc_server`。Windows 版と同じソース) | Windows 版と同じ | `Meltype-tty/mozc/` (ライセンス: `MOZC-LICENSE.txt`、辞書とライブラリの全文: `MOZC-CREDITS.html`、Mozc-UT の辞書: `MOZC-UT-NOTICE.txt`) |
-| [Protocol Buffers の C# ライブラリ](https://github.com/protocolbuffers/protobuf) (Google.Protobuf) と、Mozc の命令の定義・品詞の表 (`native/mozc/src`) から生成したコード (Mozc とやり取りするため) | BSD-3-Clause (Copyright Google Inc.) | libMeltypeNative.so に組み込まれる |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) の `llama-server` と共有ライブラリ (Linux 版と同じもの) | MIT License (Copyright The ggml authors) | `Meltype-tty/zenzai/` (ライセンス: `LICENSE-llama.cpp.txt`) |
-| [zenz-v3.2-small](https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf) (Zenzai のモデル) | Apache License 2.0 (Miwa-Keita) | `Meltype-tty/zenzai/` (ライセンス: `LICENSE-zenz.txt`) |
-
-## 実行時に使う Windows の機能 (同梱しない)
-
-次は Windows に標準で入っているものを実行時に呼び出すだけで、Meltype には含まれません。
-
-- UI Automation、IMM32、Text Services Framework
 
 ## 辞書
 
@@ -163,7 +150,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### よく使う英単語 (dictionaries/special/english-words.generated.txt)
 
-全 OS で英単語を知るのに使います。[SCOWL](http://wordlist.aspell.net/) (Spell Checker Oriented Word Lists、2020.12.07) の大きさ 80 までの english / american の語のうち、小文字の英字だけの語を `tools/make-english-words.ts` で取り出して作りました (大きさ 40 からは一部の語だけ)。SCOWL の Copyright ファイルの全文:
+英単語の判定に使います。[SCOWL](http://wordlist.aspell.net/) (Spell Checker Oriented Word Lists、2020.12.07) の大きさ 80 までの english / american の語のうち、小文字の英字だけの語を `tools/make-english-words.ts` で取り出して作りました (大きさ 40 からは一部の語だけ)。SCOWL の Copyright ファイルの全文:
 
 ```
 The collective work is Copyright 2000-2018 by Kevin Atkinson as well
@@ -572,10 +559,16 @@ above as far as the program is concerned.
 | `stations.generated.txt` | [SKK 辞書](https://github.com/skk-dev/dict) SKK-JISYO.station | MITA Yuusuke、SKK Development Team | GPL-2.0-or-later (Meltype では GPL-3.0-or-later で使う) |
 | `propernouns.generated.txt` | SKK 辞書 SKK-JISYO.propernoun | MITA Yuusuke、SKK Development Team | GPL-2.0-or-later (同上) |
 | `person-names.generated.txt` | SKK 辞書 SKK-JISYO.jinmei・SKK-JISYO.fullname | Wnn Consortium、SKK Development Team、Akie Kaidoh | GPL-2.0-or-later (同上) |
-| `names.generated.txt` | SKK 辞書 SKK-JISYO.jinmei の読み | Wnn Consortium、SKK Development Team | GPL-2.0-or-later (同上) |
 | `laws.generated.txt` | [e-Gov 法令検索](https://laws.e-gov.go.jp/) の法令 API の、今ある法律の題名と読み | デジタル庁 | [公共データ利用規約 (第1.0版)](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0) (CC BY 4.0 と互換)。出典: e-Gov 法令検索。題名と読みを取り出して加工した |
 
-どの辞書も、Mozc が読みから出せる語を除いています (Mozc に読みを変換させて比べた)。
+上表の辞書では、Mozc が読みから出せる語を除いています。
+
+### 日本人の姓・名の読み (dictionaries/special/names.generated.txt)
+
+[SKK 辞書](https://github.com/skk-dev/dict) の SKK-JISYO.jinmei から、送り仮名のない語の読みを抽出しました。
+`tools/make-names.ts` で加工し、日英の判定に使います。
+著作権者は Wnn Consortium と SKK Development Team です。
+元データは GPL-2.0-or-later で、Meltype では GPL-3.0-or-later で使います。
 
 ### 化学物質の一覧 (dictionaries/special/chemical-compounds.txt)
 
@@ -601,28 +594,15 @@ above as far as the program is concerned.
 
 これらは、当該ファイルの冒頭にも、簡略化して示されています。
 
+### 鉄道路線・事業体・運転系統 (dictionaries/words/railways.generated.txt)
+
+[Wikidata](https://www.wikidata.org/) の日本の鉄道に関する項目から、日本語のラベルと仮名表記を抽出しました。
+歴史的仮名遣い、略称とみられる読み、表記と合わない読み、かなだけの語を除きました。
+一般的な読みや Mozc で変換できる語も除きました。
+元データは [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) です。
+
 ### そのほかの辞書
 
 `dictionaries/` の辞書 (日本語・英語の単語、固有名詞、同音異義語の候補、文脈の手がかり) は Meltype のために作成したもので、
 Meltype 本体と同じライセンス (GPL-3.0-or-later) です。
 固有名詞の辞書に含まれる製品名・会社名は各社の商標です。
-
-### Mozc-UT の辞書
-
-Mozc のデータ (`mozc.data`) には、[Mozc-UT](https://github.com/utuhiro78) の次の 6 つの辞書の語が入っています (版は `native/mozc/UT_DICTIONARIES`)。
-Meltype は、コストに 1000 を足し、品詞 ID を Meltype が使う Mozc の版のものに置き換え、Mozc の辞書と重複する語と読みがひらがなでない語を除いて組み込んでいます。
-ライセンスと帰属の表示、上流の `LEGAL` (SudachiDict)・`COPYING` (mecab-ipadic-NEologd)、Apache License 2.0 の全文は、`mozc_server` の隣の `MOZC-UT-NOTICE.txt` にあります。
-
-| 辞書 | 元のデータ | ライセンス |
-| --- | --- | --- |
-| [mozcdic-ut-personal-names](https://github.com/utuhiro78/mozcdic-ut-personal-names) | 人名辞書 | Apache License 2.0 |
-| [mozcdic-ut-place-names](https://github.com/utuhiro78/mozcdic-ut-place-names) | 日本郵便の郵便番号データ | 日本郵便株式会社は郵便番号データに限っては著作権を主張しない ([郵便番号データの説明](https://www.post.japanpost.jp/zipcode/dl/readme.html)) |
-| [mozcdic-ut-sudachidict](https://github.com/utuhiro78/mozcdic-ut-sudachidict) | [SudachiDict](https://github.com/WorksApplications/SudachiDict) (株式会社ワークスアプリケーションズ) | Apache License 2.0 (UniDic の BSD-3-Clause の部分を含む) |
-| [mozcdic-ut-neologd](https://github.com/utuhiro78/mozcdic-ut-neologd) | [mecab-ipadic-NEologd](https://github.com/neologd/mecab-ipadic-neologd) | Apache License 2.0 (はてなキーワード・郵便番号データ・駅名一覧など第三者のデータを含む) |
-| [mozcdic-ut-edict2](https://github.com/utuhiro78/mozcdic-ut-edict2) | EDICT2 (Electronic Dictionary Research and Development Group) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([EDRDG のライセンス](https://www.edrdg.org/edrdg/licence.html))。改変したもの (上の組み込み) も CC BY-SA 4.0 |
-| [mozcdic-ut-skk-jisyo](https://github.com/utuhiro78/mozcdic-ut-skk-jisyo) | [SKK-JISYO.L](https://github.com/skk-dev/dict) (SKK Development Team) | GPL-2.0-or-later (Meltype は GPL-3.0-or-later で使う) |
-
-### README の画像
-
-- `docs/meltype.jpg`・`docs/images/logo.png` (Meltype のロゴ) は [@Crysta1221](https://github.com/Crysta1221) さんの作品です。
-- `docs/images/headings/` の画像 (README と docs/ の見出し) と `docs/images/demo.svg`・`docs/images/features.svg` の文字は、M PLUS Rounded 1c (Copyright 2016 The M+ Project Authors、SIL Open Font License 1.1) の字形を図形にしたものです。

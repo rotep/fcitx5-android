@@ -62,7 +62,7 @@ dependencies {
 androidComponents.onVariants { variant ->
     variant.outputs.forEach { output ->
         if (output.filters.any { it.identifier == "arm64-v8a" }) {
-            output.versionCode.set(142)
+            output.versionCode.set(143)
         }
     }
 }

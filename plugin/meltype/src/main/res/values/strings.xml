@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name_debug">Fcitx5 (Meltype Plugin | Debug)</string>
     <string name="app_name_release">Fcitx5 (Meltype Plugin)</string>
-    <string name="description">Meltype P0-b: type probe to test .NET 11 NativeAOT.</string>
+    <string name="description">Meltype: Japanese input method for Fcitx5 Android (Mozc conversion, .NET NativeAOT).</string>
 </resources>
