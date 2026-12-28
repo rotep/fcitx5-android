@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <fcitx-utils/textformatflags.h>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
@@ -32,11 +33,38 @@ struct Edit {
     int back;
 };
 
+struct View : Edit {
+    std::vector<std::string> clauses, items, notes;
+    int selectedClause = -1, selected = -1;
+
+    template<class Append>
+    void format(Append append) const {
+        using Flag = fcitx::TextFormatFlag;
+        if (clauses.empty()) append(text, fcitx::TextFormatFlags(Flag::Underline));
+        for (size_t i = 0; i < clauses.size(); ++i) {
+            fcitx::TextFormatFlags flags = Flag::Underline;
+            if (static_cast<int>(i) == selectedClause) flags |= Flag::HighLight;
+            append(clauses[i], flags);
+        }
+    }
+};
+
+inline Json request(const std::string &id, const char *type, Json field,
+                    Json key = nullptr, int index = -1) {
+    Json event{{"version", 1}, {"type", type}, {"instance", id}, {"field", std::move(field)}};
+    if (!key.is_null()) event["key"] = std::move(key);
+    if (index >= 0) {
+        event["index"] = index;
+        event["commitThroughClause"] = true;
+    }
+    return event;
+}
+
 struct Reply {
     bool consumed;
     bool japanese;
     std::vector<Edit> commits;
-    Edit view;
+    View view;
 };
 
 inline Reply decode(const char *data) {
@@ -53,7 +81,21 @@ inline Reply decode(const char *data) {
     }
     const auto &view = result.at("view");
     if (!view.is_null()) {
-        reply.view = {view.at("text").get<std::string>(), view.at("caretBack").get<int>()};
+        auto &v = reply.view;
+        v.text = view.at("text").get<std::string>();
+        v.back = view.at("caretBack").get<int>();
+        if (view.contains("clauses") && !view.at("clauses").is_null())
+            view.at("clauses").get_to(v.clauses);
+        v.selectedClause = view.value("selectedClause", -1);
+        if (view.contains("candidates") && !view.at("candidates").is_null()) {
+            const auto &list = view.at("candidates");
+            list.at("items").get_to(v.items);
+            v.selected = list.value("selected", -1);
+            if (list.contains("notes")) {
+                for (const auto &note : list.at("notes"))
+                    v.notes.push_back(note.is_string() ? note.get<std::string>() : "");
+            }
+        }
     }
     return reply;
 }

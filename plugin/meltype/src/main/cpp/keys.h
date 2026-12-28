@@ -10,7 +10,7 @@ int specialKey(fcitx::KeySym sym) {
     switch (sym) {
     case FcitxKey_Return: case FcitxKey_KP_Enter: return 0x0D;
     case FcitxKey_Tab: return 0x09;
-    case FcitxKey_space: return 0x20;
+    case FcitxKey_KP_Space: case FcitxKey_space: return 0x20;
     case FcitxKey_BackSpace: return 0x08;
     // NumLock を切ったテンキーも、専用のキーと同じにする (Windows と同じ。PageUp の無いキーボードで候補のページを送れる)
     case FcitxKey_Delete: case FcitxKey_KP_Delete: return 0x2E;
@@ -58,7 +58,7 @@ int keypadKey(fcitx::KeySym sym) {
 // (仮想キーコード, 入力する文字)。文字を入力するキーの仮想キーコードは 0 (本体が文字から決める。テンキーだけは文字と一緒に渡す)。
 // Meltype が扱わないキーなら両方 0。
 std::pair<int, uint32_t> virtualKey(fcitx::KeySym sym) {
-    if (int vk = specialKey(sym)) return {vk, sym == FcitxKey_space ? 0x20u : 0u};
+    if (int vk = specialKey(sym)) return {vk, vk == 0x20 ? 0x20u : 0u};
     if (int vk = keypadKey(sym)) {
         uint32_t c = fcitx::Key::keySymToUnicode(sym);
         return {c < 0x20 ? 0 : vk, c < 0x20 ? 0 : c};

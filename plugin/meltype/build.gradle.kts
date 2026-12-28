@@ -62,7 +62,7 @@ dependencies {
 androidComponents.onVariants { variant ->
     variant.outputs.forEach { output ->
         if (output.filters.any { it.identifier == "arm64-v8a" }) {
-            output.versionCode.set(132)
+            output.versionCode.set(142)
         }
     }
 }
@@ -72,6 +72,10 @@ tasks.named("preBuild") {
         val libs = file("src/main/jniLibs")
         check(libs.resolve("arm64-v8a/libMeltypeNative.so").isFile) {
             "Run bash plugin/meltype/native/build-meltype-core.sh on Linux first"
+        }
+        check(libs.resolve("arm64-v8a/libmeltype_mozc.so").isFile &&
+            file("src/main/assets/usr/share/fcitx5/meltype/mozc.data").isFile) {
+            "Run plugin/meltype/native/build-mozc-bridge.sh first"
         }
         check(libs.walkTopDown().none { it.name == "libmeltype_p0b.so" }) {
             "Remove the obsolete P0-b library"

@@ -1,5 +1,15 @@
 # サードパーティー通知
 
+## Fcitx5 Android Meltype プラグイン
+
+Android 版は Mozc（BSD-3-Clause）の変換エンジンを libmeltype_mozc.so に組み込んでいます。
+mozc.data には Mozc の OSS 辞書群と Meltype の追加辞書を収録しています。
+Mozc と関連ライブラリの著作権表示、辞書の通知、ライセンスは同じ場所の MOZC_NOTICES.txt にあります。
+Meltype の追加辞書の出典と利用条件は、以下の辞書ごとの記載を参照してください。
+以下は上流の通知です。ほかの配布形式向けの記載も含みます。
+この Android 版には Mozc-UT 辞書、mozc_server、Zenzai は含まれません。
+
+
 Meltype のソースコード (このリポジトリ) には、次のものを除いて他者の著作物は含まれていません。
 
 - かな配列 (月配列 U9・花配列・NICOLA・中指NICOLA・TRON 配列) の表 (`dictionaries/special/input-layouts.txt` のかなの配列のうち月配列 2-263 式を除く部分) と、ローマ字の表の AZIK (`dictionaries/special/romaji-azik.generated.txt`): [benizara](https://github.com/k-ayaki/benizara) の配列定義ファイルから取りました。MIT License (Copyright (c) 2018 綾木健一郎)

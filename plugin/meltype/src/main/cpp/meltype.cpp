@@ -10,6 +10,8 @@
 #include <fcitx/inputpanel.h>
 #include <fcitx/instance.h>
 #include <fcitx/userinterface.h>
+#include <fcitx/candidatelist.h>
+#include <fcitx-utils/eventdispatcher.h>
 #include <atomic>
 #include <map>
 
@@ -17,13 +19,34 @@ namespace {
 using namespace fcitx;
 using namespace meltype;
 
+bool sensitive(InputContext *ic) {
+    auto flags = ic->capabilityFlags();
+    return flags.test(CapabilityFlag::Password) || flags.test(CapabilityFlag::Sensitive);
+}
+
+using Bridge = EngineSink<EventDispatcher, Host>;
+
+class Candidate final : public CandidateWord {
+    std::weak_ptr<Bridge> bridge;
+    uint64_t generation, revision;
+    int index;
+public:
+    Candidate(std::string label, const std::shared_ptr<Bridge> &b, uint64_t g, uint64_t r, int i)
+        : CandidateWord(Text(std::move(label))), bridge(b), generation(g), revision(r), index(i) {}
+    void select(InputContext *ic) const override {
+        // deliver may replace the panel and destroy this word.
+        if (auto b = bridge.lock(); ic && b && b->deliver)
+            b->deliver(ic, generation, revision, index);
+    }
+};
+
 Json fieldFor(InputContext *ic, bool composing) {
     auto flags = ic->capabilityFlags();
     auto traits = Json::array();
     if (flags.test(CapabilityFlag::Password)) traits.push_back("Password");
     if (flags.test(CapabilityFlag::Sensitive)) traits.push_back("Private");
     if (flags.test(CapabilityFlag::Terminal)) traits.push_back("Terminal");
-    return {{"traits", traits}, {"composing", composing}};
+    return {{"traits", traits}, {"composing", composing}, {"showTypingCandidates", !sensitive(ic)}};
 }
 
 struct Held {
@@ -35,37 +58,61 @@ struct Held {
 struct State final : InputContextProperty {
     inline static std::atomic<uint64_t> next{};
     const std::string id = std::to_string(++next);
-    std::shared_ptr<Host> host;
+    std::shared_ptr<Bridge> bridge;
+    uint64_t generation = ++next, revision = 0;
+    bool failed = false;
     bool active = false;
     bool composing = false;
     bool japanese = true;
     std::map<uint32_t, Held> held;
 
-    explicit State(std::shared_ptr<Host> h) : host(std::move(h)) {}
+    explicit State(std::shared_ptr<Bridge> b) : bridge(std::move(b)) {}
     ~State() override { discard(nullptr); }
 
-    void display(InputContext *ic, const Edit &view) {
+    void display(InputContext *ic, const View &view) {
         auto &panel = ic->inputPanel();
         Text text;
         composing = !view.text.empty();
         if (composing) {
-            text.append(view.text, TextFormatFlag::Underline);
-            text.setCursor(cursor(view.text, view.back).offset);
+            view.format([&](const auto &part, auto flags) { text.append(part, flags); });
+            text.setCursor(cursor(text.toString(), view.back).offset);
         }
         bool client = ic->capabilityFlags().test(CapabilityFlag::Preedit);
         panel.setClientPreedit(client ? text : Text());
         panel.setPreedit(client ? Text() : text);
+        ++revision;
+        if (composing && !view.items.empty()) {
+            auto list = std::make_unique<CommonCandidateList>();
+            list->setPageSize(9);
+            list->setLabels(std::vector<std::string>(9, ""));
+            list->setCursorPositionAfterPaging(CursorPositionAfterPaging::DonotChange);
+            for (size_t i = 0; i < view.items.size(); ++i) {
+                auto label = view.items[i];
+                if (i < view.notes.size() && !view.notes[i].empty()) label += "　" + view.notes[i];
+                list->append<Candidate>(std::move(label), bridge, generation, revision, static_cast<int>(i));
+            }
+            if (view.selected >= 0 && view.selected < static_cast<int>(view.items.size())) {
+                list->setPage(view.selected / 9);
+                list->setGlobalCursorIndex(view.selected);
+            }
+            panel.setCandidateList(std::move(list));
+        } else {
+            panel.setCandidateList(nullptr);
+        }
         ic->updatePreedit();
         ic->updateUserInterface(UserInterfaceComponent::InputPanel);
     }
 
     void discard(InputContext *ic) noexcept {
+        auto previous = generation;
+        bridge->current.compare_exchange_strong(previous, 0);
+        generation = ++next;
         held.clear();
         japanese = true;
         try {
-            if (host) host->send(id, "InstanceDestroyed", ic ? fieldFor(ic, composing) : Json::object());
+            if (bridge->host) bridge->host->send(id, "InstanceDestroyed", ic ? fieldFor(ic, composing) : Json::object());
         } catch (...) {
-            host.reset();
+            failed = true;
         }
         if (ic && composing) display(ic, {});
     }
@@ -84,11 +131,13 @@ struct State final : InputContextProperty {
     }
 
     void process(InputContext *ic, KeyEvent &event) {
-        if (!active || !host) return;
-        if (ic->capabilityFlags().test(CapabilityFlag::Password)) {
+        auto &host = bridge->host;
+        if (!active || failed || !host || !ic->hasFocus()) return;
+        if (sensitive(ic)) {
             discard(ic);
             return;
         }
+        bridge->current = generation;
         auto raw = event.rawKey();
         uint32_t code = raw.code() > 8 ? raw.code() - 8 : 0;
         Json physical{{"type", "Evdev"}, {"code", code}};
@@ -114,10 +163,6 @@ struct State final : InputContextProperty {
         bool consumed = true, sent = false;
         if (plain && vk == 0x19) {
             if (!repeat) apply(ic, host->send(id, "ModeToggleRequested", field));
-        } else if (plain && (vk == 0x20 || vk == 0x1c)) {
-            if (!composing) return;
-            apply(ic, host->send(id, "CommitRequested", field));
-            if (vk == 0x20) ic->commitString(" ");
         } else {
             if (!japanese && ch && !composing) return;
             Json key{{"vk", vk}, {"ch", ch}, {"shift", shift}, {"ctrl", ctrl},
@@ -133,25 +178,58 @@ struct State final : InputContextProperty {
 };
 
 class Meltype final : public InputMethodEngineV2 {
+    std::shared_ptr<Bridge> bridge = std::make_shared<Bridge>();
     FactoryFor<State> factory;
     bool ready = false;
-    std::unique_ptr<HandlerTableEntry<EventHandler>> watcher;
+    std::unique_ptr<HandlerTableEntry<EventHandler>> watcher, focus;
 
     State *state(InputContext *ic) { return ready ? ic->propertyFor(&factory) : nullptr; }
 
 public:
-    Meltype(Instance *instance, std::shared_ptr<Host> host)
-        : factory([host](InputContext &) { return new State(host); }) {
-        if (!host) return;
-        ready = instance->inputContextManager().registerProperty("meltypeP1", &factory);
-        if (!ready) return;
-        watcher = instance->watchEvent(EventType::InputContextCapabilityChanged,
-            EventWatcherPhase::PreInputMethod, [this](Event &event) {
-                auto *ic = static_cast<InputContextEvent &>(event).inputContext();
-                if (auto *s = state(ic); s && s->active &&
-                    ic->capabilityFlags().test(CapabilityFlag::Password)) s->discard(ic);
-            });
-        __android_log_write(ANDROID_LOG_INFO, "Meltype", "Core protocol v1 ready");
+    explicit Meltype(Instance *instance)
+        : factory([b = bridge](InputContext &) { return new State(b); }) {
+        try {
+            bridge->dispatcher.attach(&instance->eventLoop());
+            bridge->host = std::make_unique<Host>(&Bridge::notify);
+            require(instance->inputContextManager().registerProperty("meltypeP2", &factory));
+            watcher = instance->watchEvent(EventType::InputContextCapabilityChanged,
+                EventWatcherPhase::PreInputMethod, [this](Event &event) {
+                    auto *ic = static_cast<InputContextEvent &>(event).inputContext();
+                    if (auto *s = state(ic); s && s->active && sensitive(ic)) s->discard(ic);
+                });
+            focus = instance->watchEvent(EventType::InputContextFocusOut,
+                EventWatcherPhase::PreInputMethod, [this](Event &event) {
+                    auto *ic = static_cast<InputContextEvent &>(event).inputContext();
+                    if (auto *s = state(ic); s && s->active) s->discard(ic);
+                });
+            bridge->deliver = [this, instance](InputContext *source, uint64_t generation,
+                                               uint64_t revision, int index) {
+                auto *ic = instance->mostRecentInputContext();
+                if (!ic || (source && source != ic) || !ic->hasFocus() || sensitive(ic) ||
+                    instance->inputMethod(ic) != "meltype" || instance->inputMethodEngine(ic) != this ||
+                    generation != bridge->current.load()) return;
+                auto *s = state(ic);
+                if (!s || !s->active || s->failed || !s->composing || s->generation != generation ||
+                    (source && s->revision != revision)) return;
+                try {
+                    auto type = source ? "CandidateClicked" : "ConversionFinished";
+                    s->apply(ic, bridge->host->send(s->id, type, fieldFor(ic, true), nullptr, index));
+                } catch (...) {
+                    s->discard(ic);
+                    s->failed = true;
+                }
+            };
+            Bridge::activate(bridge);
+            ready = true;
+        } catch (...) {
+            bridge->stop();
+            __android_log_write(ANDROID_LOG_ERROR, "Meltype", "Core initialization failed");
+        }
+    }
+
+    ~Meltype() override {
+        ready = false;
+        if (bridge->host) bridge->stop();
     }
 
     void activate(const InputMethodEntry &, InputContextEvent &event) override {
@@ -182,7 +260,7 @@ public:
                 s->process(ic, event);
             } catch (...) {
                 s->discard(ic);
-                s->host.reset();
+                s->failed = true;
                 __android_log_write(ANDROID_LOG_ERROR, "Meltype", "Core request failed");
             }
         }
@@ -192,14 +270,7 @@ public:
 class MeltypeFactory final : public AddonFactory {
 public:
     AddonInstance *create(AddonManager *manager) override {
-        std::shared_ptr<Host> host;
-        try {
-            static const Library library;
-            host = std::make_shared<Host>(library);
-        } catch (...) {
-            __android_log_write(ANDROID_LOG_ERROR, "Meltype", "Core initialization failed");
-        }
-        return new Meltype(manager->instance(), host);
+        return new Meltype(manager->instance());
     }
 };
 } // namespace

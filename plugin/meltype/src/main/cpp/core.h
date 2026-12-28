@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "protocol.h"
+#include "runtime.h"
+#include "mozc_bridge.h"
+#include <chrono>
 #include <android/log.h>
 #include <dlfcn.h>
 #include <fcitx-utils/standardpath.h>
@@ -26,7 +29,7 @@ inline void require(bool ok) {
 inline void seedConfig(const fs::path &data) {
     const auto config = data / "config.json";
     if (fs::exists(config)) return;
-    constexpr char initial[] = R"({"SettingsVersion":20,"AutoDetection":false,"EnglishFirstInput":false,"LiveConversion":false,"PredictiveCandidates":false,"LearningEnabled":false,"UseZenzai":false,"FileLog":false})";
+    constexpr char initial[] = R"({"SettingsVersion":20,"AutoDetection":true,"EnglishFirstInput":false,"LiveConversion":true,"PredictiveCandidates":true,"LearningEnabled":false,"UseZenzai":false,"FileLog":false})";
     auto temp = (data / ".config-XXXXXX").string();
     int fd = mkstemp(temp.data());
     require(fd >= 0);
@@ -71,15 +74,24 @@ struct Library {
     void (*destroy)(void *);
     char *(*handle)(void *, const char *);
 
-    Library() {
+    static inline decltype(&meltype_mozc_request) convert = nullptr;
+    static char *requestMozc(const char *line) { return convert(line); }
+
+    void start(void (*notify)()) {
         using Path = fcitx::StandardPath;
-        fs::path base = Path::global().userDirectory(Path::Type::PkgData);
-        require(base.is_absolute());
-        auto data = base / "meltype/p1";
-        auto app = base / "meltype/p1-app";
+        const auto &paths = Path::global();
+        fs::path base = paths.userDirectory(Path::Type::PkgData);
+        fs::path dict = paths.locate(Path::Type::PkgData, "meltype/mozc.data");
+        require(base.is_absolute() && dict.is_absolute() && fs::is_regular_file(dict)
+                && access(dict.c_str(), R_OK) == 0);
+        auto data = base / "meltype/p2";
+        auto profile = data / "mozc-profile";
         fs::create_directories(data);
-        fs::create_directories(app);
-        require(fs::is_directory(app) && fs::is_empty(app));
+        require(!fs::is_symlink(data) && !fs::is_symlink(profile));
+        fs::create_directory(profile);
+        // Only Mozc's disposable profile is reset. Never touch user configuration.
+        for (const auto &entry : fs::directory_iterator(profile))
+            fs::remove_all(entry.path());
         seedConfig(data);
         require(setenv("MELTYPE_DATA_DIR", data.c_str(), 1) == 0);
 
@@ -87,38 +99,56 @@ struct Library {
         require(dladdr(reinterpret_cast<void *>(&seedConfig), &info) && info.dli_fname);
         auto dir = fs::path(info.dli_fname).parent_path();
         require(!dir.empty());
-        // NativeAOT cannot be unloaded. Retain the dlopen reference for process life.
+        // Worker callbacks also execute code in this addon after Fcitx unloads it.
+        require(dlopen(info.dli_fname, RTLD_NOW | RTLD_LOCAL) != nullptr);
         auto lib = dlopen((dir / "libMeltypeNative.so").c_str(), RTLD_NOW | RTLD_LOCAL);
         require(lib != nullptr);
+        auto mozc = dlopen((dir / "libmeltype_mozc.so").c_str(), RTLD_NOW | RTLD_LOCAL);
+        require(mozc != nullptr);
         release = symbol<Free>(lib, "meltype_free");
         create = symbol<decltype(create)>(lib, "meltype_ime_create");
         destroy = symbol<decltype(destroy)>(lib, "meltype_ime_destroy");
         handle = symbol<decltype(handle)>(lib, "meltype_ime_handle");
         auto directory = symbol<char *(*)()>(lib, "meltype_data_directory");
-        auto init = symbol<int (*)(const char *)>(lib, "meltype_init");
+        auto version = symbol<char *(*)()>(lib, "meltype_version");
+        auto init = symbol<int (*)(decltype(&meltype_mozc_request))>(lib, "meltype_android_init");
+        auto setReady = symbol<void (*)(void (*)())>(lib, "meltype_set_conversion_ready");
+        auto startMozc = symbol<decltype(&meltype_mozc_init)>(mozc, "meltype_mozc_init");
+        convert = symbol<decltype(&meltype_mozc_request)>(mozc, "meltype_mozc_request");
         Owned actual(directory(), release);
         require(actual && data.string() == actual.get());
-        // StartConverter returns MozcInstalled (false for P1). Validate via create + StateRequested.
-        init(app.c_str());
+        char ver[128]{};
+        require(startMozc(dict.c_str(), profile.c_str(), ver, sizeof(ver)) == 1);
+        require(ver[0] && std::string_view(ver) != "0.0.0");
+        require(init(&requestMozc) == 1);
+        setReady(notify);
+        Owned core(version(), release);
+        require(core && *core);
+        versions = std::string("Core ") + core.get() + " Mozc " + ver;
     }
+    std::string versions;
 };
 
 class Host {
-    const Library &lib;
-    std::unique_ptr<void, void (*)(void *)> host;
+    using Clock = std::chrono::steady_clock;
+    Library &lib;
+    std::unique_ptr<void, void (*)(void *)> host{nullptr, nullptr};
 
 public:
-    explicit Host(const Library &api) : lib(api), host(api.create(), api.destroy) {
+    explicit Host(void (*notify)(), Clock::time_point begin = Clock::now())
+        : lib(processLibrary<Library>(notify)) {
+        host = {lib.create(), lib.destroy};
         require(host != nullptr);
         send("startup", "StateRequested");
+        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - begin);
+        __android_log_print(ANDROID_LOG_INFO, "Meltype", "%s initialized in %lld ms",
+                            lib.versions.c_str(), static_cast<long long>(elapsed.count()));
     }
 
     Reply send(const std::string &id, const char *type, Json field = Json::object(),
-               Json key = nullptr) const {
-        Json event{{"version", 1}, {"type", type}, {"instance", id}, {"field", std::move(field)}};
-        if (!key.is_null()) event["key"] = std::move(key);
-        auto request = event.dump();
-        Library::Owned raw(lib.handle(host.get(), request.c_str()), lib.release);
+               Json key = nullptr, int index = -1) const {
+        auto body = request(id, type, std::move(field), std::move(key), index).dump();
+        Library::Owned raw(lib.handle(host.get(), body.c_str()), lib.release);
         return decode(raw.get());
     }
 };
